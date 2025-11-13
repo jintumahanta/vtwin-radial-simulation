@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>V-twin & Radial Engine Simulation</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#f59e0b;color-scheme:dark}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial;background:var(--bg);color:#e6eef8}
+    header{padding:12px 18px;display:flex;align-items:center;gap:12px}
+    h1{font-size:18px;margin:0}
+    .wrap{display:flex;gap:18px;padding:18px;flex-wrap:wrap}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(2,6,23,0.6);flex:1;min-width:320px}
+    canvas{background:linear-gradient(180deg,#071024 0%, #071324 100%);display:block;border-radius:8px;width:100%;height:360px}
+    .controls{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+    label{font-size:13px;color:#bcd3ff}
+    input[type=range]{width:220px}
+    button{background:var(--accent);border:none;padding:8px 12px;border-radius:8px;color:#071024;font-weight:600;cursor:pointer}
+    .muted{color:#9fb3df;font-size:13px}
+    .row{display:flex;gap:12px;align-items:center}
+    footer{padding:12px 18px;color:#92b0dd;font-size:13px}
+    .stat{font-size:13px;color:#cfe0ff}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>V-twin & Radial Engine Simulation</h1>
+  </header>
+
+  <div class="wrap">
+    <div class="card">
+      <strong>V‑Twin Engine</strong>
+      <canvas id="canvasV"></canvas>
+      <div class="controls">
+        <div class="row">
+          <label>Speed</label>
+          <input id="speedV" type="range" min="0" max="3" value="1" step="0.01">
+          <span id="speedVval" class="muted">1.00</span>
+        </div>
+        <div class="row">
+          <label>V angle</label>
+          <input id="angleV" type="range" min="30" max="120" value="60">
+          <span id="angleVval" class="muted">60°</span>
+        </div>
+        <button id="toggleV">Pause</button>
+      </div>
+      <div style="margin-top:8px" class="muted"></div>
+    </div>
+
+    <div class="card">
+      <strong>Radial Engine</strong>
+      <canvas id="canvasR"></canvas>
+      <div class="controls">
+        <div class="row">
+          <label>Speed</label>
+          <input id="speedR" type="range" min="0" max="3" value="1" step="0.01">
+          <span id="speedRval" class="muted">1.00</span>
+        </div>
+        <div class="row">
+          <label># Cylinders</label>
+          <input id="nR" type="range" min="5" max="9" value="5" step="2">
+          <span id="nRval" class="muted">5</span>
+        </div>
+        <button id="toggleR">Pause</button>
+      </div>
+      <div style="margin-top:8px" class="muted"></div>
+    </div>
+  </div>
+
+  
+        </div>
+        <div class="stat"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+  <div style="text-align:center; font-size:14px; color:#bfcbea; padding-top:6px;">
+    <strong>Created by Jintumoni Mahanta</strong><br>
+    Roll No. <strong>MEB23052</strong>
+  </div>
+</footer>
+
+<script>
+// Utility
+function fitCanvas(c){const r=window.devicePixelRatio||1;const w=c.clientWidth;const h=c.clientHeight;c.width=Math.floor(w*r);c.height=Math.floor(h*r);c.getContext('2d').scale(r,r)}
+
+// V-twin simulation
+(() =>{
+  const canvas=document.getElementById('canvasV');
+  const ctx=canvas.getContext('2d');
+  function resize(){canvas.style.height='360px';fitCanvas(canvas)}
+  window.addEventListener('resize',resize);resize();
+
+  const speedEl=document.getElementById('speedV');
+  const speedVal=document.getElementById('speedVval');
+  const angleEl=document.getElementById('angleV');
+  const angleVal=document.getElementById('angleVval');
+  const toggle=document.getElementById('toggleV');
+
+  let running=true; toggle.onclick=()=>{running=!running; toggle.textContent=running? 'Pause':'Play'}
+  speedEl.oninput=()=>speedVal.textContent=parseFloat(speedEl.value).toFixed(2);
+  angleEl.oninput=()=>angleVal.textContent=angleEl.value+'°';
+
+  let t=0;
+  function draw(){
+    fitCanvas(canvas);
+    const W=canvas.clientWidth, H=canvas.clientHeight;
+    ctx.clearRect(0,0,W,H);
+
+    // Transform center
+    ctx.save(); ctx.translate(W*0.5,H*0.55);
+
+    // Parameters
+    const Vangle = parseFloat(angleEl.value)*Math.PI/180;
+    const R=60; // crank radius px
+    const rod=120; // rod length
+
+    // Draw crank (circle)
+    ctx.save(); ctx.globalAlpha=0.06; ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(0,0, R*1.6,0,Math.PI*2); ctx.fill(); ctx.restore();
+
+    // Crank rotation
+    if(running) t += 0.02*parseFloat(speedEl.value);
+
+    // cylinder directions (left and right) symmetric around vertical axis based on Vangle/2
+    const dirs = [ -Vangle/2, Vangle/2 ];
+
+    // Crank pin: assumed single shared crankpin at angle 0 (for simplicity)
+    const crankX = R*Math.cos(t), crankY = R*Math.sin(t);
+
+    // Draw connecting rods and pistons
+    for(let i=0;i<2;i++){
+      const dirAng = dirs[i];
+      const dir = {x: Math.sin(dirAng), y: -Math.cos(dirAng)}; // cylinder axis
+      // draw cylinder line
+      ctx.strokeStyle='#8fb6ff'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(dir.x*220, dir.y*220); ctx.stroke();
+
+      // compute piston position along cylinder axis keeping connecting-rod length constant
+      // Solve for s along axis d so that |C - s d| = rod (quadratic)
+      const Cx = crankX, Cy = crankY;
+      const dot = Cx*dir.x + Cy*dir.y; // C·d
+      const Cnorm2 = Cx*Cx + Cy*Cy; // C·C
+      let disc = dot*dot - (Cnorm2 - rod*rod);
+      if(disc < 0) disc = 0; // numerical safety
+      const s = dot + Math.sqrt(disc); // choose the farther root so piston stays on cylinder side
+      const pistX = s*dir.x; const pistY = s*dir.y;
+
+      // rod
+      ctx.strokeStyle='#ffd59e'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(crankX, crankY); ctx.lineTo(pistX, pistY); ctx.stroke();
+
+      // piston
+      ctx.fillStyle='#cfe1ff'; ctx.fillRect(pistX-14, pistY-10, 28, 20);
+
+      // small label
+      ctx.fillStyle='#9fb3df'; ctx.font='12px sans-serif'; ctx.fillText(i===0? 'Cylinder A':'Cylinder B', pistX+12, pistY-6);
+    }
+
+    // draw crankshaft center
+    ctx.fillStyle='#c9d9ff'; ctx.beginPath(); ctx.arc(0,0,8,0,Math.PI*2); ctx.fill();
+    // draw crank pin
+    ctx.fillStyle='#f59e0b'; ctx.beginPath(); ctx.arc(crankX, crankY,6,0,Math.PI*2); ctx.fill();
+
+    ctx.restore();
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// Radial simulation
+(() =>{
+  const canvas=document.getElementById('canvasR');
+  const ctx=canvas.getContext('2d');
+  function resize(){canvas.style.height='360px';fitCanvas(canvas)}
+  window.addEventListener('resize',resize);resize();
+
+  const speedEl=document.getElementById('speedR');
+  const speedVal=document.getElementById('speedRval');
+  const nEl=document.getElementById('nR');
+  const nVal=document.getElementById('nRval');
+  const toggle=document.getElementById('toggleR');
+
+  let running=true; toggle.onclick=()=>{running=!running; toggle.textContent=running? 'Pause':'Play'}
+  speedEl.oninput=()=>speedVal.textContent=parseFloat(speedEl.value).toFixed(2);
+  nEl.oninput=()=>nVal.textContent=nEl.value;
+
+  let t=0;
+  function draw(){
+    fitCanvas(canvas);
+    const W=canvas.clientWidth, H=canvas.clientHeight;
+    ctx.clearRect(0,0,W,H);
+    ctx.save(); ctx.translate(W*0.5,H*0.55);
+
+    const R=50; // crank offset
+    const arm=150; // cylinder radius
+    const n = parseInt(nEl.value,10);
+
+    if(running) t += 0.02*parseFloat(speedEl.value);
+
+    // draw central crank disk
+    ctx.fillStyle='#cfe1ff'; ctx.beginPath(); ctx.arc(0,0,26,0,Math.PI*2); ctx.fill();
+
+    // crank pin angle rotates
+    const crankX = R*Math.cos(t), crankY = R*Math.sin(t);
+
+    for(let i=0;i<n;i++){
+      const ang = i*(Math.PI*2/n) - Math.PI/2; // start top
+      const cylX = Math.cos(ang)*arm; const cylY = Math.sin(ang)*arm;
+
+      // cylinder shaft
+      ctx.strokeStyle='#8fb6ff'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(cylX, cylY); ctx.stroke();
+
+      // direction vector from center
+      const dir = {x: Math.cos(ang), y: Math.sin(ang)};
+
+      // compute piston position along cylinder axis keeping connecting-rod length constant
+      const Cx = crankX, Cy = crankY;
+      const dot = Cx*dir.x + Cy*dir.y;
+      const Cnorm2 = Cx*Cx + Cy*Cy;
+      const rodLen = 120; // fixed connecting rod length for radial
+      let disc = dot*dot - (Cnorm2 - rodLen*rodLen);
+      if(disc < 0) disc = 0;
+      const s = dot + Math.sqrt(disc);
+      const pistX = s*dir.x; const pistY = s*dir.y;
+
+      // draw rod
+      ctx.strokeStyle='#ffd59e'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(crankX, crankY); ctx.lineTo(pistX, pistY); ctx.stroke();
+
+      // piston rectangle
+      ctx.fillStyle='#cfe1ff'; ctx.save(); ctx.translate(pistX,pistY); ctx.rotate(ang); ctx.fillRect(-12,-8,24,16); ctx.restore();
+
+      // cylinder head
+      ctx.fillStyle='#9fb3df'; ctx.beginPath(); ctx.arc(cylX, cylY,12,0,Math.PI*2); ctx.fill();
+    }
+
+    // draw crank pin
+    ctx.fillStyle='#f59e0b'; ctx.beginPath(); ctx.arc(crankX, crankY,6,0,Math.PI*2); ctx.fill();
+
+    ctx.restore();
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
